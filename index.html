@@ -70,12 +70,25 @@
             animation: popCheck 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
         }
 
+        /* انیمیشن سکه انداختن در قلک */
+        @keyframes coinBounce {
+            0%, 100% { transform: translateY(0) scale(1); }
+            40% { transform: translateY(-10px) scale(1.15); }
+            70% { transform: translateY(2px) scale(0.95); }
+        }
+        .coin-bounce {
+            animation: coinBounce 0.45s ease-out;
+        }
+
         /* افکت درخشش ملایم نئونی */
         .glow-violet {
             box-shadow: 0 0 25px -5px rgba(139, 92, 246, 0.25);
         }
         .glow-emerald {
             box-shadow: 0 0 20px -5px rgba(16, 185, 129, 0.25);
+        }
+        .glow-amber {
+            box-shadow: 0 0 25px -5px rgba(245, 158, 11, 0.22);
         }
         
         /* انیمیشن شناور برای امتیاز کسب شده */
@@ -139,7 +152,7 @@
     <!-- محتوای اصلی داشبورد -->
     <main class="max-w-5xl mx-auto px-4 pt-6 space-y-6">
 
-        <!-- بخش ۱: کارت قهرمان «تمرکز الان» + تایمر پومودورو (ضد شلوغی ذهنی) -->
+        <!-- بخش ۱: کارت قهرمان «تمرکز الان» + تایمر پومودورو -->
         <section class="grid grid-cols-1 lg:grid-cols-12 gap-5">
             
             <!-- کارت تمرکز الان (Right Now Focus Card) -->
@@ -224,6 +237,49 @@
                     <button onclick="resetTimer()" class="flex items-center justify-center gap-2 py-2.5 px-4 rounded-2xl bg-slate-800/80 hover:bg-slate-800 text-slate-300 font-medium text-sm transition active:scale-95 cursor-pointer">
                         <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
                         <span>ریست</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- بخش جدید: قلک XP (برای کارهای زبانی غیرمترقبه و خارج از برنامه) -->
+        <section class="bg-gradient-to-l from-cardbg via-[#191D2E] to-cardbg border border-amber-500/30 rounded-3xl p-5 sm:p-6 glow-amber relative overflow-hidden">
+            <div class="absolute -right-12 -bottom-12 w-44 h-44 bg-amber-500/10 rounded-full blur-3xl pointer-events-none"></div>
+            
+            <div class="flex flex-col sm:flex-row items-center justify-between gap-4 relative z-10">
+                <div class="flex items-center gap-4 text-center sm:text-right">
+                    <button onclick="dropCoinInPiggyBank(event)" id="piggy-bank-icon" class="w-16 h-16 rounded-2xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 flex items-center justify-center text-3xl shrink-0 transition active:scale-90 cursor-pointer shadow-lg shadow-amber-500/10" title="کلیک کن تا ۵۰ XP بندازی تو قلک!">
+                        🐷
+                    </button>
+                    <div>
+                        <div class="flex items-center justify-center sm:justify-start gap-2">
+                            <h2 class="text-lg font-extrabold text-white">قلک کارهای غیرمترقبه زبان</h2>
+                            <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                                هر بار +50 XP
+                            </span>
+                        </div>
+                        <p class="text-xs text-slate-400 mt-1 leading-relaxed">
+                            یه ویدیو انگلیسی دیدی، پادکست گوش دادی یا متنی ترجمه کردی؟ بندازش تو قلک تا امتیازت ذخیره بشه!
+                        </p>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center justify-center gap-3 w-full sm:w-auto">
+                    <!-- آمار قلک -->
+                    <div class="bg-darkbg/80 border border-slate-800 px-4 py-2 rounded-2xl text-center min-w-[125px]">
+                        <div class="text-[11px] text-slate-400">ذخیره قلک (<span id="piggy-count">0</span> بار)</div>
+                        <div class="text-base font-black text-amber-400 mt-0.5"><span id="piggy-total-xp">0</span> XP</div>
+                    </div>
+
+                    <!-- دکمه اصلی انداختن سکه در قلک -->
+                    <button onclick="dropCoinInPiggyBank(event)" class="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-gradient-to-l from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 active:scale-95 text-darkbg font-extrabold text-sm transition shadow-lg shadow-amber-500/25 cursor-pointer">
+                        <i data-lucide="coins" class="w-4 h-4 stroke-[2.5]"></i>
+                        <span>+50 XP بنداز تو قلک</span>
+                    </button>
+
+                    <!-- دکمه صفر کردن شمارنده نمایشی قلک -->
+                    <button onclick="resetPiggyStats()" class="p-2.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-slate-500 hover:text-slate-300 border border-slate-800 transition cursor-pointer" title="صفر کردن شمارنده قلک (بدون کم شدن XP کل)">
+                        <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
                     </button>
                 </div>
             </div>
@@ -495,7 +551,9 @@
             sideQuestsCompletedCount: {},
             completedDaysCount: 1,
             historyHeatmap: {},
-            lastActiveDate: getTodayKey() // ذخیره آخرین روزی که ترکر باز بوده
+            lastActiveDate: getTodayKey(),
+            piggyBankCount: 0,   // تعداد دفعات استفاده از قلک
+            piggyBankTotalXP: 0  // مجموع XP ذخیره شده در قلک
         };
 
         function loadState() {
@@ -510,7 +568,7 @@
                     console.error('Error loading state', e);
                 }
 
-                // اگر تاریخ 저장 شده با امروز فرق داشت -> ریست خودکار ترکر برای روز جدید!
+                // اگر تاریخ ذخیره شده با امروز فرق داشت -> ریست خودکار ترکر برای روز جدید!
                 if (!state.lastActiveDate) {
                     state.lastActiveDate = todayKey;
                     saveState();
@@ -530,17 +588,13 @@
             const currentDate = new Date(todayKey + 'T00:00:00');
             const diffDays = Math.max(1, Math.round((currentDate - lastDate) / (1000 * 60 * 60 * 24)));
 
-            // بررسی حفظ یا ریست شدن زنجیره (Streak)
             if (diffDays === 1 && state.completedTasks.length > 0) {
                 state.streak += 1;
             } else {
                 state.streak = 1;
             }
 
-            // جلو بردن روز سفر در نقشه ۱۸۰ روزه به اندازه روزهای گذشته
             state.completedDaysCount = Math.min(180, state.completedDaysCount + diffDays);
-
-            // پاک کردن تیک‌های روز قبل و تنظیم خودکار حالت جمعه/عادی
             state.completedTasks = [];
             state.isFridayMode = isFriday;
             state.lastActiveDate = todayKey;
@@ -556,7 +610,7 @@
             localStorage.setItem('toefl_adhd_quest_v1', JSON.stringify(state));
         }
 
-        // --- بررسی مداوم تغییر روز (اگر تب مرورگر از دیشب باز مانده باشد) ---
+        // --- بررسی مداوم تغییر روز ---
         function checkDayChangeLive() {
             const todayKey = getTodayKey();
             if (state.lastActiveDate && state.lastActiveDate !== todayKey) {
@@ -567,6 +621,43 @@
                 updateHeaderStats();
                 renderDashboard();
             }
+        }
+
+        // --- منطق قلک XP (+50 XP برای کارهای غیرمترقبه زبان) ---
+        function dropCoinInPiggyBank(event) {
+            state.piggyBankCount = (state.piggyBankCount || 0) + 1;
+            state.piggyBankTotalXP = (state.piggyBankTotalXP || 0) + 50;
+            
+            addXP(50, event);
+            updatePiggyBankUI();
+
+            // انیمیشن پرش آیکون قلک
+            const icon = document.getElementById('piggy-bank-icon');
+            icon.classList.remove('coin-bounce');
+            void icon.offsetWidth; // ریست کردن انیمیشن برای کلیک‌های پشت‌سرهم
+            icon.classList.add('coin-bounce');
+
+            confetti({
+                particleCount: 40,
+                spread: 55,
+                origin: { y: 0.7 },
+                colors: ['#F59E0B', '#FBBF24', '#10B981']
+            });
+
+            showToast('جیرینگ! +50 XP بابت کار زبان غیرمترقبه افتاد تو قلک! 🐷🪙', '🪙');
+        }
+
+        function updatePiggyBankUI() {
+            document.getElementById('piggy-count').textContent = state.piggyBankCount || 0;
+            document.getElementById('piggy-total-xp').textContent = state.piggyBankTotalXP || 0;
+        }
+
+        function resetPiggyStats() {
+            state.piggyBankCount = 0;
+            state.piggyBankTotalXP = 0;
+            saveState();
+            updatePiggyBankUI();
+            showToast('شمارنده نمایشی قلک صفر شد (امتیاز کل دست نخورد)', '🔄');
         }
 
         // --- نمایش تاریخ شمسی ---
@@ -757,7 +848,7 @@
                 document.getElementById('focus-time-badge').textContent = 'ماموریت کامل شد';
                 document.getElementById('focus-location-badge').textContent = '🎉 قهرمان امروز';
                 document.getElementById('focus-task-title').textContent = 'تمام کارهای امروزت رو با موفقیت انجام دادی!';
-                document.getElementById('focus-task-desc').textContent = 'مغزت الان حق داره استراحت کنه. اگر هنوز انرژی داری می‌تونی از بخش تسک‌های زمان آزاد امتیاز اضافه بگیری.';
+                document.getElementById('focus-task-desc').textContent = 'مغزت الان حق داره استراحت کنه. اگر هنوز انرژی داری می‌تونی از قلک یا تسک‌های زمان آزاد امتیاز اضافه بگیری.';
                 document.getElementById('focus-xp-badge').textContent = '100% تکمیل';
                 
                 btn.disabled = true;
@@ -858,7 +949,7 @@
             }
         }
 
-        // --- شروع روز جدید (دستی یا خودکار) ---
+        // --- شروع روز جدید (دستی) ---
         function resetTodayTasks(isManual = false) {
             if (isManual) {
                 if (state.completedTasks.length > 0) {
@@ -969,15 +1060,14 @@
             document.getElementById('friday-toggle').checked = state.isFridayMode;
             renderPersianDate();
             updateHeaderStats();
+            updatePiggyBankUI();
             renderDashboard();
             renderSideQuests();
             lucide.createIcons();
 
-            // بررسی تغییر روز هر ۱ دقیقه (در صورت باز ماندن صفحه در نیمه‌شب)
             setInterval(checkDayChangeLive, 60000);
         };
 
-        // بررسی تغییر روز هنگام بازگشت به تب مرورگر
         document.addEventListener('visibilitychange', () => {
             if (document.visibilityState === 'visible') {
                 checkDayChangeLive();
