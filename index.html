@@ -244,7 +244,7 @@
                     <span id="completed-tasks-badge" class="text-xs font-bold px-3 py-1.5 rounded-2xl bg-slate-900 border border-slate-800 text-slate-300">
                         0 از 8 انجام شده
                     </span>
-                    <button onclick="resetTodayTasks()" class="text-xs px-3 py-1.5 rounded-2xl bg-slate-900 hover:bg-rose-950/50 text-slate-400 hover:text-rose-300 border border-slate-800 transition cursor-pointer" title="شروع روز جدید (پاک کردن تیک‌های امروز)">
+                    <button onclick="resetTodayTasks(true)" class="text-xs px-3 py-1.5 rounded-2xl bg-slate-900 hover:bg-rose-950/50 text-slate-400 hover:text-rose-300 border border-slate-800 transition cursor-pointer" title="شروع دستی روز جدید (پاک کردن تیک‌های امروز)">
                         روز جدید 🔄
                     </button>
                 </div>
@@ -477,6 +477,15 @@
             { id: 'sq5', icon: '🧠', title: 'مرور سریع Anki در وقت مرده', desc: 'زدن ۱۰ کارت باقی‌مانده در گوشی', xp: 25 }
         ];
 
+        // --- تابع دریافت کلید یکتای تاریخ امروز (YYYY-MM-DD) ---
+        function getTodayKey() {
+            const now = new Date();
+            const year = now.getFullYear();
+            const month = String(now.getMonth() + 1).padStart(2, '0');
+            const day = String(now.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        }
+
         // --- مدیریت وضعیت و ذخیره‌سازی در مرورگر (LocalStorage) ---
         let state = {
             xp: 0,
@@ -485,25 +494,79 @@
             completedTasks: [],
             sideQuestsCompletedCount: {},
             completedDaysCount: 1,
-            historyHeatmap: {}
+            historyHeatmap: {},
+            lastActiveDate: getTodayKey() // ذخیره آخرین روزی که ترکر باز بوده
         };
 
         function loadState() {
+            const todayKey = getTodayKey();
+            const isFriday = new Date().getDay() === 5;
             const saved = localStorage.getItem('toefl_adhd_quest_v1');
+
             if (saved) {
                 try {
                     state = { ...state, ...JSON.parse(saved) };
                 } catch (e) {
                     console.error('Error loading state', e);
                 }
+
+                // اگر تاریخ 저장 شده با امروز فرق داشت -> ریست خودکار ترکر برای روز جدید!
+                if (!state.lastActiveDate) {
+                    state.lastActiveDate = todayKey;
+                    saveState();
+                } else if (state.lastActiveDate !== todayKey) {
+                    performAutoDailyRollover(todayKey, isFriday);
+                }
             } else {
-                const today = new Date().getDay();
-                if (today === 5) state.isFridayMode = true;
+                state.lastActiveDate = todayKey;
+                state.isFridayMode = isFriday;
+                saveState();
             }
+        }
+
+        // --- منطق انتقال خودکار به روز جدید ---
+        function performAutoDailyRollover(todayKey, isFriday) {
+            const lastDate = new Date(state.lastActiveDate + 'T00:00:00');
+            const currentDate = new Date(todayKey + 'T00:00:00');
+            const diffDays = Math.max(1, Math.round((currentDate - lastDate) / (1000 * 60 * 60 * 24)));
+
+            // بررسی حفظ یا ریست شدن زنجیره (Streak)
+            if (diffDays === 1 && state.completedTasks.length > 0) {
+                state.streak += 1;
+            } else {
+                state.streak = 1;
+            }
+
+            // جلو بردن روز سفر در نقشه ۱۸۰ روزه به اندازه روزهای گذشته
+            state.completedDaysCount = Math.min(180, state.completedDaysCount + diffDays);
+
+            // پاک کردن تیک‌های روز قبل و تنظیم خودکار حالت جمعه/عادی
+            state.completedTasks = [];
+            state.isFridayMode = isFriday;
+            state.lastActiveDate = todayKey;
+
+            saveState();
+
+            setTimeout(() => {
+                showToast(`روز ${state.completedDaysCount} شروع شد و لیست تسک‌ها خودکار آپدیت شد! 🌅`, '✨');
+            }, 600);
         }
 
         function saveState() {
             localStorage.setItem('toefl_adhd_quest_v1', JSON.stringify(state));
+        }
+
+        // --- بررسی مداوم تغییر روز (اگر تب مرورگر از دیشب باز مانده باشد) ---
+        function checkDayChangeLive() {
+            const todayKey = getTodayKey();
+            if (state.lastActiveDate && state.lastActiveDate !== todayKey) {
+                const isFriday = new Date().getDay() === 5;
+                performAutoDailyRollover(todayKey, isFriday);
+                document.getElementById('friday-toggle').checked = state.isFridayMode;
+                renderPersianDate();
+                updateHeaderStats();
+                renderDashboard();
+            }
         }
 
         // --- نمایش تاریخ شمسی ---
@@ -531,7 +594,7 @@
             toastTimeout = setTimeout(() => {
                 toast.classList.add('opacity-0', 'translate-y-2');
                 toast.classList.remove('opacity-100', 'translate-y-0');
-            }, 3000);
+            }, 3500);
         }
 
         // --- افکت شناور شدن امتیاز (Floating XP) ---
@@ -639,7 +702,28 @@
 
             updateFocusCard(tasks);
             renderHeatmap();
+            updatePhasesUI();
             lucide.createIcons();
+        }
+
+        // --- به‌روزرسانی وضعیت فازهای ۳ گانه بر اساس روز فعلی ---
+        function updatePhasesUI() {
+            const day = state.completedDaysCount;
+            const p1 = document.getElementById('phase-1-card');
+            const p2 = document.getElementById('phase-2-card');
+            const p3 = document.getElementById('phase-3-card');
+
+            [p1, p2, p3].forEach(el => {
+                el.className = 'p-3.5 rounded-2xl bg-slate-900/50 border border-slate-800';
+            });
+
+            if (day <= 60) {
+                p1.className = 'p-3.5 rounded-2xl bg-slate-900/90 border border-neonviolet/40';
+            } else if (day <= 120) {
+                p2.className = 'p-3.5 rounded-2xl bg-slate-900/90 border border-neonviolet/40';
+            } else {
+                p3.className = 'p-3.5 rounded-2xl bg-slate-900/90 border border-neonviolet/40';
+            }
         }
 
         // --- انتخاب هوشمند ماموریت فعلی برای کارت «تمرکز الان» ---
@@ -774,17 +858,20 @@
             }
         }
 
-        // --- شروع روز جدید (انتقال به روز بعد در مسیر ۱۸۰ روزه) ---
-        function resetTodayTasks() {
-            if (state.completedTasks.length > 0) {
-                state.streak += 1;
-                state.completedDaysCount = Math.min(180, state.completedDaysCount + 1);
+        // --- شروع روز جدید (دستی یا خودکار) ---
+        function resetTodayTasks(isManual = false) {
+            if (isManual) {
+                if (state.completedTasks.length > 0) {
+                    state.streak += 1;
+                    state.completedDaysCount = Math.min(180, state.completedDaysCount + 1);
+                }
+                state.completedTasks = [];
+                state.lastActiveDate = getTodayKey();
+                saveState();
+                renderDashboard();
+                updateHeaderStats();
+                showToast(`روز ${state.completedDaysCount} از سفر ۶ ماهه شروع شد! پرانرژی برو جلو 💪`, '🌅');
             }
-            state.completedTasks = [];
-            saveState();
-            renderDashboard();
-            updateHeaderStats();
-            showToast(`روز ${state.completedDaysCount} از سفر ۶ ماهه شروع شد! پرانرژی برو جلو 💪`, '🌅');
         }
 
         // --- منطق تایمر تمرکز (Pomodoro / Focus Timer) ---
@@ -885,7 +972,17 @@
             renderDashboard();
             renderSideQuests();
             lucide.createIcons();
+
+            // بررسی تغییر روز هر ۱ دقیقه (در صورت باز ماندن صفحه در نیمه‌شب)
+            setInterval(checkDayChangeLive, 60000);
         };
+
+        // بررسی تغییر روز هنگام بازگشت به تب مرورگر
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible') {
+                checkDayChangeLive();
+            }
+        });
 
         // ثبت Service Worker برای حالت آفلاین و PWA
         if ('serviceWorker' in navigator) {
